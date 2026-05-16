@@ -1,0 +1,1921 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Webserver & Client – Interaktive Simulation</title>
+
+<style>
+/* ============================================================
+   Webserver & Client – Single-File-Simulation
+   Rechnernetze · Klasse 11
+   ============================================================ */
+
+:root {
+  --bg: #f4f1ea;
+  --bg2: #e8e1d2;
+  --surface: #ffffff;
+  --surface2: #fbfaf6;
+  --ink: #1f252d;
+  --muted: #68717d;
+  --line: #d9d2c3;
+
+  --server: #2563eb;
+  --server-soft: #e8f0ff;
+  --client: #16a34a;
+  --client-soft: #e9f8ee;
+  --address: #7c3aed;
+  --address-soft: #f0e9ff;
+  --http: #f97316;
+  --http-soft: #fff0e6;
+  --danger: #dc2626;
+  --danger-soft: #feecec;
+  --gold: #d89b1d;
+  --gold-soft: #fff7df;
+
+  --dark: #111827;
+  --dark2: #0b1220;
+
+  --shadow: 0 18px 45px rgba(30, 25, 15, 0.12);
+  --shadow2: 0 10px 24px rgba(30, 25, 15, 0.10);
+
+  --radius: 24px;
+  --radius2: 16px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at top left, rgba(37, 99, 235, 0.14), transparent 34rem),
+    radial-gradient(circle at top right, rgba(249, 115, 22, 0.13), transparent 34rem),
+    linear-gradient(135deg, var(--bg), var(--bg2));
+}
+
+button,
+input {
+  font: inherit;
+}
+
+code,
+pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.app {
+  width: min(1260px, calc(100vw - 32px));
+  margin: 0 auto;
+  padding: 28px 0 42px;
+}
+
+/* ============================================================
+   Kopfbereich
+   ============================================================ */
+
+.hero {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  gap: 22px;
+  align-items: stretch;
+  margin-bottom: 22px;
+}
+
+.hero-main,
+.hero-side,
+.panel {
+  background: rgba(255,255,255,0.88);
+  border: 1px solid rgba(255,255,255,0.82);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius);
+  backdrop-filter: blur(14px);
+}
+
+.hero-main,
+.hero-side {
+  padding: 28px;
+}
+
+.hero-compact {
+  grid-template-columns: 1fr;
+}
+
+.hero-compact .hero-main {
+  padding: 24px 28px;
+}
+
+.hero-compact h1 {
+  font-size: clamp(2.4rem, 4vw, 4.6rem);
+}
+
+.hero-compact .eyebrow {
+  margin-bottom: 14px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  border: 1px solid rgba(216, 155, 29, 0.35);
+  color: #765000;
+  font-weight: 800;
+  font-size: 0.86rem;
+  margin-bottom: 16px;
+}
+
+.pulse-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--gold);
+  box-shadow: 0 0 0 0 rgba(216, 155, 29, 0.5);
+  animation: pulse 1.8s infinite;
+}
+
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(216,155,29,0.5); }
+  70% { box-shadow: 0 0 0 10px rgba(216,155,29,0); }
+  100% { box-shadow: 0 0 0 0 rgba(216,155,29,0); }
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.1rem, 4vw, 4rem);
+  letter-spacing: -0.055em;
+  line-height: 0.95;
+}
+
+.subtitle {
+  max-width: 820px;
+  color: var(--muted);
+  font-size: 1.12rem;
+  line-height: 1.55;
+  margin: 18px 0 0;
+}
+
+/* ============================================================
+   Steuerung
+   ============================================================ */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 18px 0 22px;
+}
+
+.btn {
+  border: none;
+  border-radius: 999px;
+  padding: 12px 18px;
+  font-weight: 850;
+  cursor: pointer;
+  color: white;
+  background: var(--ink);
+  box-shadow: var(--shadow2);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px rgba(30,25,15,0.16);
+}
+
+.btn:active {
+  transform: translateY(0);
+}
+
+.btn.secondary {
+  color: var(--ink);
+  background: white;
+  border: 1px solid var(--line);
+}
+
+.btn.client {
+  background: var(--client);
+}
+
+.btn.server {
+  background: var(--server);
+}
+
+.btn.http {
+  background: var(--http);
+}
+
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ============================================================
+   Tabs / Fenster
+   ============================================================ */
+
+.window-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.tab-btn {
+  border: 1px solid var(--line);
+  background: rgba(255,255,255,0.75);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 10px 15px;
+  font-weight: 850;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.tab-btn.active {
+  background: var(--ink);
+  color: white;
+  border-color: var(--ink);
+  box-shadow: var(--shadow2);
+}
+
+.window {
+  display: none;
+}
+
+.window.active {
+  display: block;
+  animation: fadeInUp 0.25s ease;
+}
+
+/* ============================================================
+   Panel
+   ============================================================ */
+
+.panel {
+  padding: 22px;
+}
+
+.panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.panel-title h2 {
+  margin: 0;
+  letter-spacing: -0.03em;
+  font-size: 1.55rem;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 999px;
+  padding: 7px 11px;
+  font-weight: 800;
+  font-size: 0.84rem;
+  background: #f2efe7;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.badge.active {
+  background: var(--client-soft);
+  color: #0b6b2e;
+}
+
+.badge.waiting {
+  background: var(--server-soft);
+  color: #164ca5;
+}
+
+.badge.http {
+  background: var(--http-soft);
+  color: #9a3412;
+}
+
+.badge.address {
+  background: var(--address-soft);
+  color: #5b21b6;
+}
+
+.badge.error {
+  background: var(--danger-soft);
+  color: #991b1b;
+}
+
+/* ============================================================
+   Netzwerk-Szene
+   ============================================================ */
+
+.scene {
+  position: relative;
+  min-height: 520px;
+  border-radius: 22px;
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, rgba(37,99,235,0.07) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(37,99,235,0.07) 1px, transparent 1px),
+    linear-gradient(135deg, #fbfaf7, #f1ecdf);
+  background-size: 30px 30px, 30px 30px, 100% 100%;
+  border: 1px solid var(--line);
+}
+
+.scene-top {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: 18px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  z-index: 5;
+}
+
+.urlbar {
+  flex: 1;
+  min-width: 0;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 10px 14px;
+  box-shadow: 0 8px 18px rgba(30,25,15,0.08);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.urlbar .lock {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  display: grid;
+  place-items: center;
+  font-size: 0.83rem;
+}
+
+.urlbar code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-mini {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 10px 13px;
+  box-shadow: 0 8px 18px rgba(30,25,15,0.08);
+  font-weight: 850;
+  color: var(--muted);
+}
+
+.node {
+  position: absolute;
+  width: 230px;
+  min-height: 170px;
+  border-radius: 26px;
+  background: white;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow2);
+  padding: 19px;
+  z-index: 3;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease, opacity 0.25s ease;
+}
+
+.node.active {
+  transform: translateY(-6px) scale(1.025);
+  box-shadow: 0 22px 42px rgba(30,25,15,0.18);
+}
+
+.node.client-node {
+  left: 48px;
+  top: 180px;
+}
+
+.node.server-node {
+  right: 48px;
+  top: 180px;
+}
+
+.node.address-node {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 38px;
+  min-height: 130px;
+  width: 260px;
+}
+
+.node.address-node.active {
+  transform: translateX(-50%) translateY(-6px) scale(1.025);
+}
+
+.node-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  font-size: 1.85rem;
+  margin-bottom: 12px;
+}
+
+.client-node .node-icon {
+  background: var(--client-soft);
+}
+
+.server-node .node-icon {
+  background: var(--server-soft);
+}
+
+.address-node .node-icon {
+  background: var(--address-soft);
+}
+
+.node h3 {
+  margin: 0 0 6px;
+  font-size: 1.16rem;
+}
+
+.node p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.35;
+  font-size: 0.94rem;
+}
+
+.node code {
+  display: inline-block;
+  margin-top: 9px;
+  background: #f2efe7;
+  padding: 4px 8px;
+  border-radius: 9px;
+  font-size: 0.84rem;
+}
+
+.connection {
+  position: absolute;
+  left: 300px;
+  right: 300px;
+  top: 260px;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(22,163,74,0.25), rgba(249,115,22,0.28), rgba(37,99,235,0.25));
+  overflow: hidden;
+  z-index: 1;
+}
+
+.connection::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.95), transparent);
+  transform: translateX(-100%);
+}
+
+.connection.animate-request::before {
+  animation: flowRight 1.15s ease-in-out;
+}
+
+.connection.animate-response::before {
+  animation: flowLeft 1.15s ease-in-out;
+}
+
+@keyframes flowRight {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(300%); }
+}
+
+@keyframes flowLeft {
+  from { transform: translateX(300%); }
+  to { transform: translateX(-110%); }
+}
+
+.packet {
+  position: absolute;
+  left: 50%;
+  top: 232px;
+  transform: translateX(-50%);
+  z-index: 4;
+  background: white;
+  border: 1px solid var(--line);
+  box-shadow: 0 14px 28px rgba(30,25,15,0.15);
+  border-radius: 16px;
+  padding: 10px 13px;
+  min-width: 230px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.packet.visible {
+  opacity: 1;
+}
+
+.packet-title {
+  font-weight: 900;
+  margin-bottom: 4px;
+}
+
+.packet-body {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.packet.request {
+  border-color: rgba(249, 115, 22, 0.38);
+}
+
+.packet.response {
+  border-color: rgba(37, 99, 235, 0.38);
+}
+
+.packet.request.move {
+  animation: packetRight 1.15s ease-in-out;
+}
+
+.packet.response.move {
+  animation: packetLeft 1.15s ease-in-out;
+}
+
+@keyframes packetRight {
+  0% { left: 23%; opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { left: 77%; opacity: 0; }
+}
+
+@keyframes packetLeft {
+  0% { left: 77%; opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { left: 23%; opacity: 0; }
+}
+
+/* ============================================================
+   Aktueller Schritt
+   ============================================================ */
+
+.current-step-card {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 16px;
+  align-items: start;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #fff, #fbfaf6);
+  padding: 18px;
+  box-shadow: 0 8px 20px rgba(30,25,15,0.07);
+}
+
+.current-step-number {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  background: var(--server);
+  color: white;
+  font-size: 1.3rem;
+  font-weight: 950;
+  box-shadow: var(--shadow2);
+}
+
+.current-step-content h3 {
+  margin: 0 0 7px;
+  font-size: 1.24rem;
+  letter-spacing: -0.025em;
+}
+
+.current-step-content p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.mini-progress {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 8px;
+}
+
+.progress-dot {
+  height: 9px;
+  border-radius: 999px;
+  background: #ded7c9;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.progress-dot.done {
+  background: var(--client);
+}
+
+.progress-dot.active {
+  background: var(--server);
+  transform: scaleY(1.35);
+}
+
+/* ============================================================
+   Technischer Blick
+   ============================================================ */
+
+.tech-layout {
+  display: grid;
+  grid-template-columns: 0.78fr 1.22fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.tech-left,
+.tech-right {
+  display: grid;
+  gap: 18px;
+}
+
+.tech-card {
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #fff, #fbfaf6);
+  overflow: hidden;
+}
+
+.tech-card-head {
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(242,239,231,0.75);
+}
+
+.tech-card-head strong {
+  letter-spacing: -0.015em;
+}
+
+.single-flow {
+  padding: 16px;
+}
+
+.single-flow-card {
+  min-height: 178px;
+  border-radius: 20px;
+  border: 1px solid rgba(37,99,235,0.22);
+  background:
+    radial-gradient(circle at top right, rgba(37,99,235,0.10), transparent 16rem),
+    linear-gradient(180deg, #ffffff, #fbfaf6);
+  padding: 18px;
+  box-shadow: 0 8px 18px rgba(30,25,15,0.07);
+  animation: fadeInUp 0.25s ease;
+}
+
+.single-flow-top {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 12px;
+}
+
+.single-flow-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  font-size: 1.55rem;
+  background: var(--server-soft);
+}
+
+.single-flow-title h3 {
+  margin: 0 0 4px;
+  font-size: 1.18rem;
+  letter-spacing: -0.025em;
+}
+
+.single-flow-title span {
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 0.86rem;
+}
+
+.single-flow-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.48;
+}
+
+.step-hint {
+  margin-top: 14px;
+  border-radius: 16px;
+  border: 1px dashed var(--line);
+  background: #fbfaf6;
+  padding: 12px 14px;
+  color: var(--muted);
+  line-height: 1.42;
+  font-size: 0.92rem;
+}
+
+.browser {
+  border-radius: 0;
+  background: white;
+}
+
+.browser-head {
+  background: #f2efe7;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: #d6cec0;
+}
+
+.browser-url {
+  margin-left: 8px;
+  flex: 1;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: white;
+  padding: 7px 11px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.browser-body {
+  min-height: 218px;
+  padding: 22px;
+  background: linear-gradient(180deg, #fff, #fbfaf6);
+}
+
+.browser-placeholder {
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+  padding: 18px;
+  text-align: center;
+}
+
+.website {
+  display: none;
+}
+
+.website.visible {
+  display: block;
+  animation: fadeInUp 0.35s ease;
+}
+
+.website h2 {
+  margin: 0 0 10px;
+  font-size: 1.65rem;
+  letter-spacing: -0.035em;
+}
+
+.website p {
+  color: var(--muted);
+  line-height: 1.48;
+}
+
+.website .mini-page-card {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: var(--server-soft);
+  color: #164ca5;
+  font-weight: 850;
+}
+
+.code-card {
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid #293241;
+  background: var(--dark);
+}
+
+.code-head {
+  padding: 12px 14px;
+  background: var(--dark2);
+  border-bottom: 1px solid #293241;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: white;
+}
+
+.code-head span {
+  color: #9ca3af;
+}
+
+.code-body {
+  margin: 0;
+  min-height: 150px;
+  padding: 15px;
+  color: #d1d5db;
+  line-height: 1.55;
+  font-size: 0.89rem;
+  white-space: pre-wrap;
+}
+
+.html-code-wide .code-body {
+  min-height: 260px;
+  font-size: 0.98rem;
+  line-height: 1.65;
+}
+
+.html-toggle-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -2px;
+}
+
+.html-toggle {
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 10px 14px;
+  font-weight: 850;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(30,25,15,0.07);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.html-toggle:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 22px rgba(30,25,15,0.12);
+}
+
+.html-code-panel {
+  display: none;
+}
+
+.html-code-panel.visible {
+  display: block;
+  animation: fadeInUp 0.22s ease;
+}
+
+.http-boxes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.http-box {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: white;
+  padding: 14px;
+  min-height: 152px;
+}
+
+.http-box h3 {
+  margin: 0 0 10px;
+  font-size: 1.02rem;
+}
+
+.http-box pre {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.http-box.active {
+  border-color: rgba(249,115,22,0.38);
+  box-shadow: 0 8px 18px rgba(30,25,15,0.08);
+}
+
+/* ============================================================
+   Merkkasten
+   ============================================================ */
+
+.summary {
+  margin-top: 22px;
+  background: linear-gradient(135deg, #182131, #25334a);
+  color: white;
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  position: relative;
+}
+
+.summary::after {
+  content: "";
+  position: absolute;
+  right: -80px;
+  top: -80px;
+  width: 220px;
+  height: 220px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.08);
+}
+
+.summary h2 {
+  margin: 0 0 12px;
+  letter-spacing: -0.03em;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 13px;
+  position: relative;
+  z-index: 2;
+}
+
+.summary-item {
+  border: 1px solid rgba(255,255,255,0.16);
+  background: rgba(255,255,255,0.08);
+  border-radius: 16px;
+  padding: 14px;
+}
+
+.summary-item strong {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.summary-item span {
+  color: rgba(255,255,255,0.75);
+  line-height: 1.35;
+  font-size: 0.92rem;
+}
+
+/* ============================================================
+   Animation
+   ============================================================ */
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pop-in {
+  animation: fadeInUp 0.25s ease;
+}
+
+/* ============================================================
+   Responsiv
+   ============================================================ */
+
+@media (max-width: 1050px) {
+  .hero,
+  .tech-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .scene {
+    min-height: 670px;
+  }
+
+  .node.client-node,
+  .node.server-node,
+  .node.address-node {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+
+  .node.client-node {
+    top: 100px;
+  }
+
+  .node.server-node {
+    top: 300px;
+  }
+
+  .node.address-node {
+    bottom: 35px;
+  }
+
+  .node.client-node.active,
+  .node.server-node.active {
+    transform: translateX(-50%) translateY(-6px) scale(1.025);
+  }
+
+  .connection {
+    left: calc(50% - 5px);
+    right: auto;
+    top: 255px;
+    height: 250px;
+    width: 10px;
+  }
+
+  .packet {
+    top: 245px;
+  }
+
+  @keyframes packetRight {
+    0% { top: 175px; left: 50%; opacity: 0; }
+    12% { opacity: 1; }
+    88% { opacity: 1; }
+    100% { top: 345px; left: 50%; opacity: 0; }
+  }
+
+  @keyframes packetLeft {
+    0% { top: 345px; left: 50%; opacity: 0; }
+    12% { opacity: 1; }
+    88% { opacity: 1; }
+    100% { top: 175px; left: 50%; opacity: 0; }
+  }
+
+  .summary-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .http-boxes {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 660px) {
+  .app {
+    width: min(100vw - 18px, 1260px);
+    padding-top: 12px;
+  }
+
+  .hero-main,
+  .hero-side,
+  .panel,
+  .summary {
+    padding: 18px;
+  }
+
+  .scene-top {
+    flex-direction: column;
+  }
+
+  .urlbar {
+    border-radius: 16px;
+  }
+
+  .current-step-card {
+    grid-template-columns: 1fr;
+  }
+
+  .mini-progress {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .panel-title {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .html-toggle-row {
+    justify-content: stretch;
+  }
+
+  .html-toggle {
+    width: 100%;
+  }
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+  <section class="hero hero-compact">
+    <div class="hero-main">
+      <div class="eyebrow">
+        <span class="pulse-dot"></span>
+        Webserversimulation
+      </div>
+      <h1>Client ruft Webserver auf</h1>
+    </div>
+  </section>
+
+  <div class="controls">
+    <button class="btn server" id="btnPrev">← Zurück</button>
+    <button class="btn http" id="btnNext">Nächster Schritt →</button>
+    <button class="btn client" id="btnAuto">Automatisch abspielen</button>
+    <button class="btn secondary" id="btnReset">Zurücksetzen</button>
+  </div>
+
+  <div class="window-tabs">
+    <button class="tab-btn active" data-window="visualWindow">Fenster 1: Netzwerk-Simulation</button>
+    <button class="tab-btn" data-window="technicalWindow">Fenster 2: Technischer Blick</button>
+  </div>
+
+  <!-- =========================================================
+       FENSTER 1: NETZWERK-SIMULATION
+       ========================================================= -->
+
+  <section class="window active" id="visualWindow">
+    <section class="panel">
+      <div class="panel-title">
+        <h2>Netzwerk-Szene</h2>
+        <span class="badge waiting" id="sceneBadge">Server wartet</span>
+      </div>
+
+      <div class="scene">
+        <div class="scene-top">
+          <div class="urlbar">
+            <span class="lock">🌐</span>
+            <code id="urlBar">http://192.168.178.20:8000</code>
+          </div>
+          <div class="status-mini" id="statusMini">Schritt 1 / 8</div>
+        </div>
+
+        <div class="node client-node" id="clientNode">
+          <div class="node-icon">💻</div>
+          <h3>Client</h3>
+          <p>Der Browser fordert eine Webseite an.</p>
+          <code>Browser</code>
+        </div>
+
+        <div class="node server-node" id="serverNode">
+          <div class="node-icon">🖥️</div>
+          <h3>Webserver</h3>
+          <p>Python wartet auf Anfragen und liefert Dateien aus.</p>
+          <code>0.0.0.0:8000</code>
+        </div>
+
+        <div class="node address-node" id="addressNode">
+          <div class="node-icon">📍</div>
+          <h3>Adresse</h3>
+          <p>Die IP-Adresse zeigt auf den Rechner, der Port auf das Serverprogramm.</p>
+          <code>192.168.178.20:8000</code>
+        </div>
+
+        <div class="connection" id="connection"></div>
+
+        <div class="packet" id="packet">
+          <div class="packet-title" id="packetTitle">HTTP-Anfrage</div>
+          <div class="packet-body" id="packetBody">GET / HTTP/1.1</div>
+        </div>
+      </div>
+
+      <div class="current-step-card pop-in" id="currentStepCard">
+        <div class="current-step-number" id="currentStepNumber">1</div>
+        <div class="current-step-content">
+          <h3 id="currentStepTitle">Serverprogramm läuft</h3>
+          <p id="currentStepText">
+            Das Python-Programm startet einen Webserver und wartet auf Port 8000 auf Anfragen.
+          </p>
+
+          <div class="mini-progress" id="miniProgress">
+            <div class="progress-dot active"></div>
+            <div class="progress-dot"></div>
+            <div class="progress-dot"></div>
+            <div class="progress-dot"></div>
+            <div class="progress-dot"></div>
+            <div class="progress-dot"></div>
+            <div class="progress-dot"></div>
+            <div class="progress-dot"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- =========================================================
+       FENSTER 2: TECHNISCHER BLICK
+       ========================================================= -->
+
+  <section class="window" id="technicalWindow">
+    <section class="panel">
+      <div class="panel-title">
+        <h2>Technischer Blick: Was passiert im Browser und auf dem Server?</h2>
+        <span class="badge http" id="technicalBadge">Server wartet</span>
+      </div>
+
+      <div class="tech-layout">
+
+        <div class="tech-left">
+
+          <div class="tech-card">
+            <div class="tech-card-head">
+              <strong>Aktueller technischer Schritt</strong>
+              <span class="badge" id="techStepBadge">1 / 8</span>
+            </div>
+
+            <div class="single-flow">
+              <div class="single-flow-card" id="singleFlowCard">
+                <div class="single-flow-top">
+                  <div class="single-flow-icon" id="singleFlowIcon">🖥️</div>
+                  <div class="single-flow-title">
+                    <h3 id="singleFlowTitle">Server wartet</h3>
+                    <span id="singleFlowSubtitle">Schritt 1 von 8</span>
+                  </div>
+                </div>
+                <p id="singleFlowText">Das Python-Programm ist gestartet und lauscht auf Port 8000.</p>
+
+                <div class="step-hint" id="singleFlowHint">
+                  Nutze die Schaltflächen oben oder die Pfeiltasten, um den Ablauf Schritt für Schritt sichtbar zu machen.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="code-card">
+            <div class="code-head">
+              <strong>Server-Konsole</strong>
+              <span>Thonny / Python</span>
+            </div>
+            <pre class="code-body" id="serverConsole">Webserver läuft auf Port 8000...
+Auf diesem Computer: http://localhost:8000
+Andere Geräte: http://192.168.178.20:8000</pre>
+          </div>
+
+        </div>
+
+        <div class="tech-right">
+
+          <div class="tech-card">
+            <div class="tech-card-head">
+              <strong>Browser des Clients</strong>
+              <span class="badge active" id="browserBadge">wartet</span>
+            </div>
+
+            <div class="browser">
+              <div class="browser-head">
+                <span class="dot"></span>
+                <span class="dot"></span>
+                <span class="dot"></span>
+                <div class="browser-url" id="browserUrl">about:blank</div>
+              </div>
+
+              <div class="browser-body">
+                <div class="browser-placeholder" id="browserPlaceholder">
+                  Noch wurde keine vollständige Antwort empfangen.
+                </div>
+
+                <div class="website" id="website">
+                  <h2>Hallo aus dem Python-Webserver!</h2>
+                  <p>
+                    Diese kleine HTML-Seite wurde vom Server ausgeliefert und vom Browser des Clients dargestellt.
+                  </p>
+                  <div class="mini-page-card">index.html erfolgreich geladen</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="http-boxes">
+            <div class="http-box" id="requestBox">
+              <h3>HTTP-Anfrage des Clients</h3>
+              <pre id="requestText">Noch keine Anfrage gesendet.</pre>
+            </div>
+
+            <div class="http-box" id="responseBox">
+              <h3>HTTP-Antwort des Servers</h3>
+              <pre id="responseText">Noch keine Antwort empfangen.</pre>
+            </div>
+          </div>
+
+          <div class="html-toggle-row">
+            <button class="html-toggle" id="btnToggleHtml">HTML-Datei anzeigen</button>
+          </div>
+
+          <div class="html-code-panel" id="htmlCodePanel">
+            <div class="code-card html-code-wide">
+              <div class="code-head">
+                <strong>HTML-Datei auf dem Server</strong>
+                <span>index.html</span>
+              </div>
+              <pre class="code-body" id="htmlCode">&lt;!DOCTYPE html&gt;
+&lt;html lang="de"&gt;
+&lt;head&gt;
+  &lt;meta charset="UTF-8"&gt;
+  &lt;title&gt;Meine Seite&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;h1&gt;Hallo aus dem Webserver!&lt;/h1&gt;
+  &lt;p&gt;Diese Datei liegt auf dem Server.&lt;/p&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+  </section>
+
+  <section class="summary">
+    <h2>Merksatz</h2>
+    <div class="summary-grid">
+      <div class="summary-item">
+        <strong>1. Server</strong>
+        <span>Ein Server ist ein Programm, das auf Anfragen wartet und passende Daten zurücksendet.</span>
+      </div>
+      <div class="summary-item">
+        <strong>2. Client</strong>
+        <span>Ein Client ist ein Programm, das eine Anfrage stellt, zum Beispiel ein Browser.</span>
+      </div>
+      <div class="summary-item">
+        <strong>3. Adresse</strong>
+        <span>IP-Adresse und Port legen gemeinsam fest, welcher Rechner und welcher Dienst gemeint sind.</span>
+      </div>
+      <div class="summary-item">
+        <strong>4. Protokoll</strong>
+        <span>HTTP beschreibt, wie Anfrage und Antwort zwischen Browser und Webserver aufgebaut sind.</span>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/* ============================================================
+   Konfiguration
+   ============================================================ */
+
+const config = {
+  ip: "192.168.178.20",
+  port: "8000"
+};
+
+const url = `http://${config.ip}:${config.port}`;
+
+/* ============================================================
+   Zustände der Simulation
+   ============================================================ */
+
+const states = [
+  {
+    title: "Serverprogramm läuft",
+    text: "Das Python-Programm startet einen Webserver. Es wartet auf Anfragen, reagiert aber erst, wenn ein Client wirklich etwas anfordert.",
+    badge: "Server wartet",
+    badgeClass: "waiting",
+    technicalBadge: "Server wartet",
+    flowIcon: "🖥️",
+    flowTitle: "Server wartet",
+    flowText: "Das Python-Programm ist gestartet und lauscht auf Port 8000. Es ist damit bereit, Anfragen von Clients entgegenzunehmen.",
+    flowHint: "Noch passiert im Browser nichts. Der Server ist nur vorbereitet und wartet.",
+    activeNodes: ["server"],
+    packet: null,
+    browserUrl: "about:blank",
+    browserVisible: false,
+    browserBadge: "wartet",
+    request: "Noch keine Anfrage gesendet.",
+    response: "Noch keine Antwort empfangen.",
+    console:
+`Webserver läuft auf Port 8000...
+Auf diesem Computer: http://localhost:8000
+Andere Geräte: http://${config.ip}:${config.port}`,
+    requestActive: false,
+    responseActive: false
+  },
+  {
+    title: "Adresse wird im Browser eingegeben",
+    text: "Der Client trägt die Adresse des Servers ein. Wichtig ist: Die Adresse besteht nicht nur aus der IP-Adresse, sondern hier auch aus dem Port.",
+    badge: "Adresse eingegeben",
+    badgeClass: "address",
+    technicalBadge: "Adresse eingegeben",
+    flowIcon: "⌨️",
+    flowTitle: "Adresse eingeben",
+    flowText: "Der Client gibt die Adresse des Webservers im Browser ein. Dadurch weiß der Browser, welches Ziel er aufrufen soll.",
+    flowHint: "Die Adresse besteht hier aus Protokoll, IP-Adresse und Port: http://192.168.178.20:8000.",
+    activeNodes: ["client", "address"],
+    packet: null,
+    browserUrl: url,
+    browserVisible: false,
+    browserBadge: "Adresse eingegeben",
+    request: "Noch keine Anfrage gesendet.",
+    response: "Noch keine Antwort empfangen.",
+    console:
+`Server wartet weiter...
+Der Client bereitet den Aufruf von ${url} vor.`,
+    requestActive: false,
+    responseActive: false
+  },
+  {
+    title: "Client findet den Serverrechner",
+    text: "Über die IP-Adresse wird der richtige Rechner im lokalen Netzwerk angesprochen. In diesem Beispiel ist das der Rechner mit der Adresse 192.168.178.20.",
+    badge: "IP-Adresse",
+    badgeClass: "address",
+    technicalBadge: "Rechner wird adressiert",
+    flowIcon: "📍",
+    flowTitle: "IP-Adresse verwenden",
+    flowText: "Die IP-Adresse bestimmt, welcher Rechner im Netzwerk angesprochen wird. In diesem Beispiel ist der Serverrechner über 192.168.178.20 erreichbar.",
+    flowHint: "Die IP-Adresse meint zunächst den Rechner, noch nicht das genaue Programm auf diesem Rechner.",
+    activeNodes: ["client", "address", "server"],
+    packet: null,
+    browserUrl: url,
+    browserVisible: false,
+    browserBadge: "verbindet",
+    request: "Noch keine vollständige HTTP-Anfrage gesendet.",
+    response: "Noch keine Antwort empfangen.",
+    console:
+`Client versucht, den Rechner ${config.ip} im Netzwerk zu erreichen...`,
+    requestActive: false,
+    responseActive: false
+  },
+  {
+    title: "Verbindung zum richtigen Dienst",
+    text: "Der Port 8000 sagt, welches Programm auf dem Serverrechner gemeint ist. Ohne diesen Port würde der Browser normalerweise Port 80 erwarten.",
+    badge: "Port 8000",
+    badgeClass: "http",
+    technicalBadge: "Port wird verwendet",
+    flowIcon: "🚪",
+    flowTitle: "Port auswählen",
+    flowText: "Der Port 8000 führt zum laufenden Python-Webserver. So wird nicht nur der Rechner, sondern auch das passende Serverprogramm erreicht.",
+    flowHint: "Merke: IP-Adresse = welcher Rechner? Port = welcher Dienst auf diesem Rechner?",
+    activeNodes: ["server", "address"],
+    packet: null,
+    browserUrl: url,
+    browserVisible: false,
+    browserBadge: "verbindet",
+    request: "Noch keine vollständige HTTP-Anfrage gesendet.",
+    response: "Noch keine Antwort empfangen.",
+    console:
+`Verbindung soll an ${config.ip}:${config.port} gehen.
+Dort wartet der Python-Webserver.`,
+    requestActive: false,
+    responseActive: false
+  },
+  {
+    title: "Der Browser sendet eine HTTP-Anfrage",
+    text: "Jetzt sendet der Browser eine Anfrage an den Server. Vereinfacht bedeutet GET /: Bitte gib mir die Startseite.",
+    badge: "HTTP-Anfrage",
+    badgeClass: "http",
+    technicalBadge: "Client sendet Anfrage",
+    flowIcon: "📤",
+    flowTitle: "HTTP-Anfrage senden",
+    flowText: "Der Browser sendet eine HTTP-Anfrage an den Webserver. GET / bedeutet vereinfacht: Bitte gib mir die Startseite.",
+    flowHint: "Jetzt entsteht echte Kommunikation: Der Client fordert aktiv Daten vom Server an.",
+    activeNodes: ["client", "server"],
+    packet: {
+      type: "request",
+      title: "HTTP-Anfrage",
+      body: "GET / HTTP/1.1"
+    },
+    browserUrl: url,
+    browserVisible: false,
+    browserBadge: "fragt an",
+    request:
+`GET / HTTP/1.1
+Host: ${config.ip}:${config.port}
+User-Agent: Browser
+Accept: text/html`,
+    response: "Noch keine Antwort empfangen.",
+    console:
+`Client sendet eine HTTP-Anfrage:
+GET / HTTP/1.1`,
+    requestActive: true,
+    responseActive: false
+  },
+  {
+    title: "Der Server sucht die passende Datei",
+    text: "Der Python-Webserver prüft, welche Datei angefragt wurde. Bei / wird typischerweise index.html aus dem aktuellen Ordner ausgeliefert.",
+    badge: "Datei suchen",
+    badgeClass: "waiting",
+    technicalBadge: "Server verarbeitet Anfrage",
+    flowIcon: "📄",
+    flowTitle: "Datei finden",
+    flowText: "Der Server prüft, welche Ressource angefragt wurde. Bei / wird typischerweise die Datei index.html aus dem aktuellen Ordner ausgeliefert.",
+    flowHint: "Der Server entscheidet nun, welche Daten zur Anfrage passen.",
+    activeNodes: ["server"],
+    packet: null,
+    browserUrl: url,
+    browserVisible: false,
+    browserBadge: "wartet auf Antwort",
+    request:
+`GET / HTTP/1.1
+Host: ${config.ip}:${config.port}`,
+    response: "Antwort wird vorbereitet...",
+    console:
+`GET / HTTP/1.1
+Server sucht passende Datei...
+Gefunden: index.html`,
+    requestActive: true,
+    responseActive: false
+  },
+  {
+    title: "Der Server sendet eine HTTP-Antwort",
+    text: "Der Server schickt eine Antwort zurück. 200 OK bedeutet: Die Anfrage war erfolgreich. Danach folgen Angaben zum Inhalt und schließlich der HTML-Code.",
+    badge: "HTTP-Antwort",
+    badgeClass: "http",
+    technicalBadge: "Server sendet Antwort",
+    flowIcon: "📥",
+    flowTitle: "HTTP-Antwort senden",
+    flowText: "Der Server sendet eine HTTP-Antwort zurück. 200 OK bedeutet: Die Anfrage war erfolgreich. Danach folgt der HTML-Code.",
+    flowHint: "Jetzt fließen Daten vom Server zurück zum Client.",
+    activeNodes: ["client", "server"],
+    packet: {
+      type: "response",
+      title: "HTTP-Antwort",
+      body: "200 OK + HTML"
+    },
+    browserUrl: url,
+    browserVisible: false,
+    browserBadge: "empfängt HTML",
+    request:
+`GET / HTTP/1.1
+Host: ${config.ip}:${config.port}`,
+    response:
+`HTTP/1.0 200 OK
+Content-Type: text/html
+Content-Length: 178
+
+<!DOCTYPE html>
+<html>
+  ...
+</html>`,
+    console:
+`"GET / HTTP/1.1" 200 -
+Antwort wird an den Client gesendet.`,
+    requestActive: true,
+    responseActive: true
+  },
+  {
+    title: "Der Browser stellt die Webseite dar",
+    text: "Der Client empfängt den HTML-Code, interpretiert ihn und zeigt daraus eine Webseite an. Für den Nutzer wirkt es wie ein einfacher Seitenaufruf.",
+    badge: "Seite geladen",
+    badgeClass: "active",
+    technicalBadge: "Browser zeigt Seite",
+    flowIcon: "🌐",
+    flowTitle: "Seite darstellen",
+    flowText: "Der Browser interpretiert den empfangenen HTML-Code und stellt daraus eine sichtbare Webseite dar.",
+    flowHint: "Für Nutzerinnen und Nutzer sieht es einfach aus. Technisch stecken Anfrage, Verarbeitung und Antwort dahinter.",
+    activeNodes: ["client"],
+    packet: null,
+    browserUrl: url,
+    browserVisible: true,
+    browserBadge: "Seite dargestellt",
+    request:
+`GET / HTTP/1.1
+Host: ${config.ip}:${config.port}`,
+    response:
+`HTTP/1.0 200 OK
+Content-Type: text/html
+
+HTML-Code wurde übertragen und dargestellt.`,
+    console:
+`"GET / HTTP/1.1" 200 -
+index.html erfolgreich ausgeliefert.`,
+    requestActive: true,
+    responseActive: true
+  }
+];
+
+let currentStep = 0;
+let autoplay = false;
+let autoplayTimer = null;
+let htmlCodeVisible = false;
+
+/* ============================================================
+   DOM-Elemente
+   ============================================================ */
+
+const el = {
+  btnPrev: document.getElementById("btnPrev"),
+  btnNext: document.getElementById("btnNext"),
+  btnAuto: document.getElementById("btnAuto"),
+  btnReset: document.getElementById("btnReset"),
+  btnToggleHtml: document.getElementById("btnToggleHtml"),
+
+  tabButtons: [...document.querySelectorAll(".tab-btn")],
+  windows: [...document.querySelectorAll(".window")],
+
+  urlBar: document.getElementById("urlBar"),
+  statusMini: document.getElementById("statusMini"),
+
+  sceneBadge: document.getElementById("sceneBadge"),
+  technicalBadge: document.getElementById("technicalBadge"),
+
+  clientNode: document.getElementById("clientNode"),
+  serverNode: document.getElementById("serverNode"),
+  addressNode: document.getElementById("addressNode"),
+  connection: document.getElementById("connection"),
+  packet: document.getElementById("packet"),
+  packetTitle: document.getElementById("packetTitle"),
+  packetBody: document.getElementById("packetBody"),
+
+  currentStepCard: document.getElementById("currentStepCard"),
+  currentStepNumber: document.getElementById("currentStepNumber"),
+  currentStepTitle: document.getElementById("currentStepTitle"),
+  currentStepText: document.getElementById("currentStepText"),
+  miniProgress: document.getElementById("miniProgress"),
+
+  techStepBadge: document.getElementById("techStepBadge"),
+  singleFlowCard: document.getElementById("singleFlowCard"),
+  singleFlowIcon: document.getElementById("singleFlowIcon"),
+  singleFlowTitle: document.getElementById("singleFlowTitle"),
+  singleFlowSubtitle: document.getElementById("singleFlowSubtitle"),
+  singleFlowText: document.getElementById("singleFlowText"),
+  singleFlowHint: document.getElementById("singleFlowHint"),
+  serverConsole: document.getElementById("serverConsole"),
+
+  browserUrl: document.getElementById("browserUrl"),
+  browserBadge: document.getElementById("browserBadge"),
+  browserPlaceholder: document.getElementById("browserPlaceholder"),
+  website: document.getElementById("website"),
+
+  requestBox: document.getElementById("requestBox"),
+  responseBox: document.getElementById("responseBox"),
+  requestText: document.getElementById("requestText"),
+  responseText: document.getElementById("responseText"),
+
+  htmlCodePanel: document.getElementById("htmlCodePanel")
+};
+
+/* ============================================================
+   Initialisierung
+   ============================================================ */
+
+function setupAddress() {
+  el.urlBar.textContent = url;
+}
+
+function switchWindow(windowId) {
+  el.windows.forEach(win => {
+    win.classList.toggle("active", win.id === windowId);
+  });
+
+  el.tabButtons.forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.window === windowId);
+  });
+}
+
+/* ============================================================
+   Darstellung
+   ============================================================ */
+
+function renderStep() {
+  const state = states[currentStep];
+
+  renderHeaderAndBadges(state);
+  renderVisualScene(state);
+  renderCurrentStep(state);
+  renderTechnicalView(state);
+  renderButtons();
+}
+
+function renderHeaderAndBadges(state) {
+  el.statusMini.textContent = `Schritt ${currentStep + 1} / ${states.length}`;
+
+  el.sceneBadge.textContent = state.badge;
+  el.sceneBadge.className = "badge";
+  el.sceneBadge.classList.add(state.badgeClass);
+
+  el.technicalBadge.textContent = state.technicalBadge;
+  el.technicalBadge.className = "badge";
+  el.technicalBadge.classList.add(state.badgeClass);
+
+  el.techStepBadge.textContent = `${currentStep + 1} / ${states.length}`;
+}
+
+function renderVisualScene(state) {
+  el.clientNode.classList.toggle("active", state.activeNodes.includes("client"));
+  el.serverNode.classList.toggle("active", state.activeNodes.includes("server"));
+  el.addressNode.classList.toggle("active", state.activeNodes.includes("address"));
+
+  renderPacket(state);
+}
+
+function renderPacket(state) {
+  el.packet.className = "packet";
+  el.connection.className = "connection";
+
+  if (!state.packet) {
+    return;
+  }
+
+  el.packetTitle.textContent = state.packet.title;
+  el.packetBody.textContent = state.packet.body;
+
+  el.packet.classList.add("visible");
+  el.packet.classList.add(state.packet.type);
+
+  void el.packet.offsetWidth;
+  void el.connection.offsetWidth;
+
+  if (state.packet.type === "request") {
+    el.packet.classList.add("move");
+    el.connection.classList.add("animate-request");
+  } else {
+    el.packet.classList.add("move");
+    el.connection.classList.add("animate-response");
+  }
+}
+
+function renderCurrentStep(state) {
+  el.currentStepNumber.textContent = currentStep + 1;
+  el.currentStepTitle.textContent = state.title;
+  el.currentStepText.textContent = state.text;
+
+  el.currentStepCard.classList.remove("pop-in");
+  void el.currentStepCard.offsetWidth;
+  el.currentStepCard.classList.add("pop-in");
+
+  el.miniProgress.innerHTML = "";
+
+  states.forEach((_, index) => {
+    const dot = document.createElement("div");
+    dot.className = "progress-dot";
+    if (index < currentStep) dot.classList.add("done");
+    if (index === currentStep) dot.classList.add("active");
+    el.miniProgress.appendChild(dot);
+  });
+}
+
+function renderTechnicalView(state) {
+  el.singleFlowIcon.textContent = state.flowIcon;
+  el.singleFlowTitle.textContent = state.flowTitle;
+  el.singleFlowSubtitle.textContent = `Schritt ${currentStep + 1} von ${states.length}`;
+  el.singleFlowText.textContent = state.flowText;
+  el.singleFlowHint.textContent = state.flowHint;
+
+  el.singleFlowCard.style.animation = "none";
+  void el.singleFlowCard.offsetWidth;
+  el.singleFlowCard.style.animation = "";
+
+  el.serverConsole.textContent = state.console;
+
+  el.browserUrl.textContent = state.browserUrl;
+  el.browserBadge.textContent = state.browserBadge;
+
+  if (state.browserVisible) {
+    el.browserPlaceholder.style.display = "none";
+    el.website.classList.add("visible");
+  } else {
+    el.browserPlaceholder.style.display = "block";
+    el.website.classList.remove("visible");
+  }
+
+  el.requestText.textContent = state.request;
+  el.responseText.textContent = state.response;
+
+  el.requestBox.classList.toggle("active", state.requestActive);
+  el.responseBox.classList.toggle("active", state.responseActive);
+}
+
+function renderButtons() {
+  el.btnPrev.disabled = currentStep === 0;
+  el.btnNext.disabled = currentStep === states.length - 1;
+}
+
+function renderHtmlToggle() {
+  el.htmlCodePanel.classList.toggle("visible", htmlCodeVisible);
+  el.btnToggleHtml.textContent = htmlCodeVisible
+    ? "HTML-Datei ausblenden"
+    : "HTML-Datei anzeigen";
+}
+
+/* ============================================================
+   Steuerung
+   ============================================================ */
+
+function nextStep() {
+  if (currentStep < states.length - 1) {
+    currentStep++;
+    renderStep();
+  } else {
+    stopAutoplay();
+  }
+}
+
+function prevStep() {
+  if (currentStep > 0) {
+    currentStep--;
+    renderStep();
+  }
+}
+
+function reset() {
+  stopAutoplay();
+  currentStep = 0;
+  renderStep();
+}
+
+function startAutoplay() {
+  autoplay = true;
+  el.btnAuto.textContent = "Automatik stoppen";
+  el.btnAuto.classList.remove("client");
+  el.btnAuto.classList.add("server");
+
+  autoplayTimer = setInterval(() => {
+    if (currentStep >= states.length - 1) {
+      stopAutoplay();
+      return;
+    }
+
+    nextStep();
+  }, 2100);
+}
+
+function stopAutoplay() {
+  autoplay = false;
+  el.btnAuto.textContent = "Automatisch abspielen";
+  el.btnAuto.classList.remove("server");
+  el.btnAuto.classList.add("client");
+
+  if (autoplayTimer) {
+    clearInterval(autoplayTimer);
+    autoplayTimer = null;
+  }
+}
+
+function toggleAutoplay() {
+  if (autoplay) {
+    stopAutoplay();
+  } else {
+    startAutoplay();
+  }
+}
+
+function toggleHtmlCode() {
+  htmlCodeVisible = !htmlCodeVisible;
+  renderHtmlToggle();
+}
+
+/* ============================================================
+   Events
+   ============================================================ */
+
+el.btnNext.addEventListener("click", nextStep);
+el.btnPrev.addEventListener("click", prevStep);
+el.btnReset.addEventListener("click", reset);
+el.btnAuto.addEventListener("click", toggleAutoplay);
+el.btnToggleHtml.addEventListener("click", toggleHtmlCode);
+
+el.tabButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    switchWindow(button.dataset.window);
+  });
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowRight" || event.key === " ") {
+    event.preventDefault();
+    nextStep();
+  }
+
+  if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    prevStep();
+  }
+
+  if (event.key.toLowerCase() === "r") {
+    reset();
+  }
+
+  if (event.key.toLowerCase() === "h") {
+    toggleHtmlCode();
+  }
+
+  if (event.key === "1") {
+    switchWindow("visualWindow");
+  }
+
+  if (event.key === "2") {
+    switchWindow("technicalWindow");
+  }
+});
+
+/* ============================================================
+   Start
+   ============================================================ */
+
+setupAddress();
+renderHtmlToggle();
+renderStep();
+</script>
+
+</body>
+</html>
